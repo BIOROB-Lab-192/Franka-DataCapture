@@ -19,3 +19,10 @@ class fNIRS:
             "data": "stuff",
             "source": self.name,
         }
+        
+if __name__ == "__main__":
+    device = fNIRS()
+    print("ping")
+    device.send_singal("ping")
+    print("has pinged")
+    
