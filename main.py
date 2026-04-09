@@ -81,7 +81,8 @@ async def send_markers(brain_sensor, stop_event, emg):
             if marker != 0:
                 time.sleep(5)
             emg.send(marker)
-            brain_sensor.send_markers(marker)
+            if marker != 0:
+                brain_sensor.send_markers(marker)
         except Exception as e:
             print(f"Error sending marker {marker}: \n {e}")
             break
