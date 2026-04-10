@@ -82,9 +82,6 @@ async def send_markers(brain_sensor, stop_event, emg, command_queue):
             try:
                 print(f"Sending marker: {marker}")
                 if marker != 0:
-                    # NOTE: this blocks the event loop.
-                    # For now I am keeping your behavior exactly the same.
-
                     emg.send(marker)
                     await asyncio.sleep(5)
                     brain_sensor.send_markers(marker)
