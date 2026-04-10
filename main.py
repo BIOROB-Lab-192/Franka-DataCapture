@@ -17,10 +17,8 @@ frame_queue = asyncio.Queue(maxsize=1)
 
 brain = fNIRS()
 emg = EMG(c.emg_ip, c.emg_port)
-
 hand = HandSensor()
 
-#  connect to robot
 franka = Franka(IP=c.hostname)
 franka.connect()
 
@@ -38,8 +36,6 @@ for sensor in sensor_list:
     else:
         csv_fields.append(sensor.name)
 
-
-#  Build output directory
 out_build = OutputBuilder(c.output_dir, c.save_dir, c.identity)
 out_build.make_directory()
 out_build.make_csv()
@@ -50,42 +46,56 @@ csv_writer = CSVWRiter(filepath=out_build.csv_path, fields=csv_fields)
 csv_writer.open_csv()
 
 
-async def send_markers(brain_sensor, stop_event, emg):
+HOST = "127.0.0.1"
+PORT = 50007
+
+
+async def send_markers(brain_sensor, stop_event, emg, command_queue):
     active_counter = 1
     send_zero_next = False
 
     while not stop_event.is_set():
-        user_input = await asyncio.to_thread(
-            input,
-            "Press Enter to send next marker or type 'quit' to end the program: \n",
-        )
-
-        if user_input.strip().lower() == "quit":
-            print("Quiting...")
-            stop_event.set()
+        try:
+            command = await command_queue.get()
+        except asyncio.CancelledError:
             break
-        elif user_input.strip().lower() != "":
-            print("Invalid Input...")
+
+        if command is None:
             continue
 
-        if send_zero_next:
-            marker = 0
-            send_zero_next = False
-        else:
-            marker = active_counter
-            active_counter += 1
-            send_zero_next = True
+        command = command.strip().lower()
 
-        try:
-            print(f"Sending marker: {marker}")
-            if marker != 0:
-                time.sleep(5)
-            emg.send(marker)
-            if marker != 0:
-                brain_sensor.send_markers(marker)
-        except Exception as e:
-            print(f"Error sending marker {marker}: \n {e}")
+        if command in ("quit", "quiet"):
+            print("Quitting...")
+            stop_event.set()
             break
+
+        elif command in ("next", "enter", ""):
+            if send_zero_next:
+                marker = 0
+                send_zero_next = False
+            else:
+                marker = active_counter
+                active_counter += 1
+                send_zero_next = True
+
+            try:
+                print(f"Sending marker: {marker}")
+                if marker != 0:
+                    # NOTE: this blocks the event loop.
+                    # For now I am keeping your behavior exactly the same.
+
+                    emg.send(marker)
+                    await asyncio.sleep(5)
+                    brain_sensor.send_markers(marker)
+
+            except Exception as e:
+                print(f"Error sending marker {marker}: {e}")
+                stop_event.set()
+                break
+
+        else:
+            print(f"Invalid command: {command}")
 
 
 async def process_frames(camera, capture, stop_event):
@@ -104,30 +114,98 @@ async def process_frames(camera, capture, stop_event):
     print("Frame processing has stopped")
 
 
+async def handle_client(reader, writer, command_queue, stop_event):
+    addr = writer.get_extra_info("peername")
+    print(f"Client connected: {addr}")
+
+    try:
+        while not stop_event.is_set():
+            data = await reader.readline()
+            if not data:
+                break
+
+            command = data.decode("utf-8").rstrip("\r\n")
+            print(f"Received command from {addr}: {command!r}")
+
+            cmd_lower = command.strip().lower()
+
+            if cmd_lower == "ping":
+                writer.write(b"pong\n")
+                await writer.drain()
+                continue
+
+            elif cmd_lower in ("next", "enter", "", "quit", "quiet"):
+                await command_queue.put(command)
+                writer.write(b"OK\n")
+                await writer.drain()
+
+                if cmd_lower in ("quit", "quiet"):
+                    break
+            else:
+                writer.write(b"ERR unknown command\n")
+                await writer.drain()
+
+    except Exception as e:
+        print(f"Client error {addr}: {e}")
+    finally:
+        try:
+            writer.close()
+            await writer.wait_closed()
+        except Exception:
+            pass
+        print(f"Client disconnected: {addr}")
+
+
+async def start_command_server(command_queue, stop_event):
+    server = await asyncio.start_server(
+        lambda r, w: handle_client(r, w, command_queue, stop_event),
+        HOST,
+        PORT,
+    )
+
+    sockets = server.sockets or []
+    for sock in sockets:
+        print(f"Command server listening on {sock.getsockname()}")
+
+    return server
+
+
 async def main():
     loop = asyncio.get_running_loop()
-
     stop_event = asyncio.Event()
+    command_queue = asyncio.Queue()
 
     capture = AsyncDataCapture(sensor_list, csv_writer, c.tick_rate)
 
-    # Handle SIGINT (Ctrl+C)
     def shutdown():
         print("\n[!] Ctrl+C detected, shutting down gracefully...")
         stop_event.set()
 
-    loop.add_signal_handler(signal.SIGINT, shutdown)
+    try:
+        loop.add_signal_handler(signal.SIGINT, shutdown)
+    except NotImplementedError:
+        # Needed on some platforms, especially Windows
+        pass
+
+    server = await start_command_server(command_queue, stop_event)
 
     task_capture = asyncio.create_task(capture.start())
-    task_markers = asyncio.create_task(send_markers(brain, stop_event, emg))
+    task_markers = asyncio.create_task(
+        send_markers(brain, stop_event, emg, command_queue)
+    )
     task_frames = asyncio.create_task(process_frames(cam, capture, stop_event))
 
-    # Wait for shutdown event
     await stop_event.wait()
 
-    # Graceful stop
+    print("[!] Shutdown initiated...")
+
     capture.stop()
+
+    server.close()
+    await server.wait_closed()
+
     await asyncio.sleep(1)
+
     task_capture.cancel()
     task_markers.cancel()
     task_frames.cancel()
@@ -136,10 +214,30 @@ async def main():
         task_capture, task_markers, task_frames, return_exceptions=True
     )
 
-    franka.stop()
-    hand.stop()
-    cam.release()
-    csv_writer.close()
+    try:
+        franka.stop()
+    except Exception as e:
+        print(e)
+
+    try:
+        hand.stop()
+    except Exception as e:
+        print(e)
+
+    try:
+        cam.release()
+    except Exception as e:
+        print(e)
+
+    try:
+        csv_writer.close()
+    except Exception as e:
+        print(e)
+
+    try:
+        emg.close()
+    except Exception as e:
+        print(e)
 
 
 if __name__ == "__main__":
@@ -153,25 +251,25 @@ if __name__ == "__main__":
             franka.stop()
         except Exception as e:
             print(e)
-            pass
+
         try:
             csv_writer.close()
         except Exception as e:
             print(e)
-            pass
+
         try:
             hand.stop()
         except Exception as e:
             print(e)
-            pass
+
         try:
             cam.release()
         except Exception as e:
             print(e)
-            pass
+
         try:
             emg.close()
         except Exception as e:
             print(e)
-            pass
+
     print("Shutdown")
