@@ -51,9 +51,6 @@ PORT = 50007
 
 
 async def send_markers(brain_sensor, stop_event, emg, command_queue):
-    active_counter = 1
-    send_zero_next = False
-
     while not stop_event.is_set():
         try:
             command = await command_queue.get()
@@ -70,22 +67,14 @@ async def send_markers(brain_sensor, stop_event, emg, command_queue):
             stop_event.set()
             break
 
-        elif command in ("next", "enter", ""):
-            if send_zero_next:
-                marker = 0
-                send_zero_next = False
-            else:
-                marker = active_counter
-                active_counter += 1
-                send_zero_next = True
-
+        elif command.isdigit():
+            marker = int(command)
             try:
                 print(f"Sending marker: {marker}")
+                emg.send(marker)
                 if marker != 0:
-                    emg.send(marker)
                     await asyncio.sleep(5)
                     brain_sensor.send_markers(marker)
-
             except Exception as e:
                 print(f"Error sending marker {marker}: {e}")
                 stop_event.set()
@@ -131,7 +120,10 @@ async def handle_client(reader, writer, command_queue, stop_event):
                 await writer.drain()
                 continue
 
-            elif cmd_lower in ("next", "enter", "", "quit", "quiet"):
+            elif (
+                cmd_lower in ("next", "enter", "", "quit", "quiet")
+                or command.strip().isdigit()
+            ):
                 await command_queue.put(command)
                 writer.write(b"OK\n")
                 await writer.drain()
