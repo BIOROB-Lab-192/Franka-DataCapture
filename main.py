@@ -8,7 +8,7 @@ from source.EMG import EMG
 from source.expression import Expression
 from source.fNIRS import fNIRS
 from source.hand_tracking import HandSensor
-from source.robot import Franka
+# from source.robot import Franka
 from source.webcam import Camera
 from utils.CSV_writer import CSVWRiter
 from utils.output_meta import OutputBuilder
@@ -19,12 +19,12 @@ brain = fNIRS()
 emg = EMG(c.emg_ip, c.emg_port)
 hand = HandSensor()
 
-franka = Franka(IP=c.hostname)
-franka.connect()
+# franka = Franka(IP=c.hostname)
+# franka.connect()
 
 expression = Expression(c.model_path, frame_queue)
 
-sensor_list = [franka, brain, expression, hand]
+sensor_list = [brain, expression, hand]
 sensor_names = [s.name for s in sensor_list]
 
 csv_fields = ["timestamp"]
@@ -203,7 +203,8 @@ async def main():
     )
 
     try:
-        franka.stop()
+        pass
+        # franka.stop()
     except Exception as e:
         print(e)
 
@@ -236,7 +237,8 @@ if __name__ == "__main__":
         pass
     finally:
         try:
-            franka.stop()
+            pass
+            # franka.stop()
         except Exception as e:
             print(e)
 
