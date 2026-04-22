@@ -46,7 +46,6 @@ csv_writer = CSVWRiter(filepath=out_build.csv_path, fields=csv_fields)
 csv_writer.open_csv()
 
 
-HOST = "127.0.0.1"
 PORT = 50007
 
 
@@ -148,8 +147,8 @@ async def handle_client(reader, writer, command_queue, stop_event):
 async def start_command_server(command_queue, stop_event):
     server = await asyncio.start_server(
         lambda r, w: handle_client(r, w, command_queue, stop_event),
-        HOST,
-        PORT,
+        c.psychopy_ip,
+        c.psychopy_port,
     )
 
     sockets = server.sockets or []
