@@ -1,7 +1,7 @@
 import socket
 import time
 
-HOST = "127.0.0.1"
+HOST = "0.0.0.0"
 PORT = 50007
 
 
@@ -28,4 +28,5 @@ client = MarkerClient()
 client.send(1)
 time.sleep(2)
 client.send(0)
+time.sleep(1)
 client.close()

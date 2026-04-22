@@ -4,10 +4,12 @@ import time
 
 import config_file as c
 from data_capture import AsyncDataCapture
-from source.EMG import EMG
+
+# from source.EMG import EMG
 from source.expression import Expression
 from source.fNIRS import fNIRS
-from source.hand_tracking import HandSensor
+
+# from source.hand_tracking import HandSensor
 # from source.robot import Franka
 from source.webcam import Camera
 from utils.CSV_writer import CSVWRiter
@@ -16,15 +18,16 @@ from utils.output_meta import OutputBuilder
 frame_queue = asyncio.Queue(maxsize=1)
 
 brain = fNIRS()
-emg = EMG(c.emg_ip, c.emg_port)
-hand = HandSensor()
+# emg = EMG(c.emg_ip, c.emg_port)
+emg = None
+# hand = HandSensor()
 
 # franka = Franka(IP=c.hostname)
 # franka.connect()
 
 expression = Expression(c.model_path, frame_queue)
 
-sensor_list = [brain, expression, hand]
+sensor_list = [brain, expression]
 sensor_names = [s.name for s in sensor_list]
 
 csv_fields = ["timestamp"]
@@ -44,9 +47,6 @@ cam = Camera(f"{c.output_dir}/{c.save_dir}/{c.vid_out}", 0)
 
 csv_writer = CSVWRiter(filepath=out_build.csv_path, fields=csv_fields)
 csv_writer.open_csv()
-
-
-PORT = 50007
 
 
 async def send_markers(brain_sensor, stop_event, emg, command_queue):
@@ -70,9 +70,10 @@ async def send_markers(brain_sensor, stop_event, emg, command_queue):
             marker = int(command)
             try:
                 print(f"Sending marker: {marker}")
-                emg.send(marker)
+                # emg.send(marker)
                 if marker != 0:
                     await asyncio.sleep(5)
+                    print("Sending fNIRS marker")
                     brain_sensor.send_markers(marker)
             except Exception as e:
                 print(f"Error sending marker {marker}: {e}")
@@ -209,7 +210,8 @@ async def main():
         print(e)
 
     try:
-        hand.stop()
+        pass
+        # hand.stop()
     except Exception as e:
         print(e)
 
@@ -224,7 +226,8 @@ async def main():
         print(e)
 
     try:
-        emg.close()
+        pass
+        # emg.close()
     except Exception as e:
         print(e)
 
@@ -248,7 +251,8 @@ if __name__ == "__main__":
             print(e)
 
         try:
-            hand.stop()
+            pass
+            # hand.stop()
         except Exception as e:
             print(e)
 
@@ -258,7 +262,8 @@ if __name__ == "__main__":
             print(e)
 
         try:
-            emg.close()
+            pass
+            # emg.close()
         except Exception as e:
             print(e)
 
