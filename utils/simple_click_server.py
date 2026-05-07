@@ -1,8 +1,14 @@
-#!/usr/bin/env python3
 """
-Simple Keypress Server
-Listens for network commands and presses the F5 key.
-Requires: pip install pyautogui
+Simple TCP keypress server.
+
+Listens for incoming TCP connections and presses the F5 key whenever it
+receives any data. The EMG sensor's ``send()`` method connects to this
+server, so sending a marker triggers an F5 press on the EMG recording
+machine (e.g. to sync the EMG acquisition timeline).
+
+Run this on the EMG recording machine before starting ``main.py``.
+
+Requires: ``pip install pyautogui``
 """
 
 import socket
@@ -12,13 +18,17 @@ import pyautogui
 
 def start_server(host, port):
     """
-    Start a simple server that presses F5 when it receives any message.
+    Start a server that presses F5 when it receives any data.
+
+    Listens on ``(host, port)``, accepts one client, and loops reading
+    data from that client. On each message it presses F5 and replies
+    with ``b"F5_PRESSED"``.
 
     Args:
-        host (str): Host IP to bind to
-        port (int): Port to listen on
+        host (str): IP address to bind to (e.g. ``"0.0.0.0"``).
+        port (int): Port to listen on.
     """
-    # Enable failsafe
+    # Keep the user from losing control if something goes wrong
     pyautogui.FAILSAFE = True
 
     # Create socket
@@ -55,4 +65,4 @@ def start_server(host, port):
 
 
 if __name__ == "__main__":
-    start_server(host="0.0.0.0", port=5566)
+    start_server(host="[IP_ADDRESS]", port=5566)
