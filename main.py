@@ -1,6 +1,5 @@
 import asyncio
 import signal
-import time
 
 import config_file as c
 from data_capture import AsyncDataCapture
@@ -78,11 +77,9 @@ async def send_markers(brain_sensor, stop_event, emg):
 
         try:
             print(f"Sending marker: {marker}")
-            if marker != 0:
-                time.sleep(5)
+            # Send EMG and fNIRS markers immediately, with no delay
             emg.send(marker)
-            if marker != 0:
-                brain_sensor.send_markers(marker)
+            brain_sensor.send_markers(marker)
         except Exception as e:
             print(f"Error sending marker {marker}: \n {e}")
             break

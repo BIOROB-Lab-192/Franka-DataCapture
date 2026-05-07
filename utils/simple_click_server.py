@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Simple Click Server
-Listens for network commands and performs a single click at the current mouse position.
+Simple Keypress Server
+Listens for network commands and presses the F5 key.
 Requires: pip install pyautogui
 """
 
@@ -12,7 +12,7 @@ import pyautogui
 
 def start_server(host, port):
     """
-    Start a simple server that clicks when it receives any message.
+    Start a simple server that presses F5 when it receives any message.
 
     Args:
         host (str): Host IP to bind to
@@ -27,8 +27,8 @@ def start_server(host, port):
     server_socket.bind((host, port))
     server_socket.listen(5)
 
-    print(f"[SERVER] Simple Click Server started on {host}:{port}")
-    print(f"[SERVER] Waiting for click commands...")
+    print(f"[SERVER] Simple Keypress Server started on {host}:{port}")
+    print(f"[SERVER] Waiting for keypress commands...")
 
     try:
         # Accept connection
@@ -40,12 +40,12 @@ def start_server(host, port):
                 data = client_socket.recv(1024)
 
                 if data:
-                    # Perform click at current mouse position
-                    pyautogui.click()
-                    print(f"[SERVER] ✓ Clicked at current mouse position")
+                    # Press F5 key
+                    pyautogui.press("f5")
+                    print(f"[SERVER] ✓ Pressed F5")
 
                     # Send confirmation
-                    client_socket.send(b"CLICKED")
+                    client_socket.send(b"F5_PRESSED")
         except Exception as e:
             print(f"[SERVER] Error: {e}")
     except KeyboardInterrupt:
@@ -56,4 +56,3 @@ def start_server(host, port):
 
 if __name__ == "__main__":
     start_server(host="0.0.0.0", port=5566)
-    
