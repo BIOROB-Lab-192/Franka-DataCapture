@@ -130,17 +130,50 @@ tick_rate   = 0.01                  # batch duration in seconds (default 10 ms)
 
 ## Usage
 
-### 1. Start the EMG Trigger Server (remote machine)
+### 1. Set up the EMG Recording Machine (Delsys Trigno + EMGworks)
 
-On the machine connected to your EMG acquisition software, run:
+The **Delsys Trigno EMG sensors** connect to a dedicated acquisition machine (e.g. a Windows laptop running the Delsys **EMGworks** software). This machine is separate from the one running `main.py`.
+
+On the EMG machine:
+
+1. **Connect the Delsys Trigno sensors** and open **EMGworks** (or your EMG acquisition software).
+2. **Configure EMGworks** to use a keyboard shortcut (the **F5 key**) as an event marker input. This is typically done in EMGworks by:
+   - Going to the *Signal* or *Trigger* settings.
+   - Assigning the **F5** key to insert a marker/annotation into the EMG data stream.
+3. **Note the IP address** of the EMG machine — you'll need it for the next steps.
+
+### 2. Start the EMG Trigger Server (on the EMG machine)
+
+Still on the EMG machine, open a terminal and run:
 
 ```bash
 python utils/simple_click_server.py
 ```
 
-This script listens on the configured IP/port. Every time it receives a message from `main.py`, it presses the **F5 key** (which your EMG software should be configured to capture as a trigger). Update the `host` and `port` inside `simple_click_server.py` to match the `emg_ip` and `emg_port` in your `config_file.py`.
+Before running, edit the script to set the correct IP and port for your network:
+```python
+# At the bottom of simple_click_server.py:
+start_server(host="0.0.0.0", port=5566)
+```
 
-### 2. Configure and Run
+- ``host="0.0.0.0"`` makes the server listen on all network interfaces.
+- ``port`` must match the ``emg_port`` in your ``config_file.py`` (default ``5566``).
+
+Once running, the server waits for an incoming TCP connection and presses **F5** every time it receives data.
+
+> **Important:** Leave this terminal open — the server must be running before you start ``main.py``.
+
+### 3. Configure the Main Machine's ``config_file.py``
+
+On the main recording machine, set ``emg_ip`` to the IP address of the EMG machine:
+
+```python
+# config_file.py
+emg_ip   = "192.168.1.100"    # IP of the EMG machine (the one running simple_click_server.py)
+emg_port = 5566               # Must match simple_click_server.py's port
+```
+
+### 4. Run the Main Capture
 
 ```bash
 # Activate your environment (if not already)
@@ -153,11 +186,12 @@ python main.py
 The program will:
 1. Connect to the Franka robot.
 2. Start the fNIRS LSL outlet.
-3. Launch the RealSense hand tracking in a separate process.
-4. Initialise the webcam and expression model.
-5. Prompt you to press **Enter** to send markers.
+3. Connect to the remote EMG trigger server.
+4. Launch the RealSense hand tracking in a separate process.
+5. Initialise the webcam and expression model.
+6. Prompt you to press **Enter** to send markers.
 
-### 3. Marker System
+### 5. Marker System
 
 The marker protocol is designed for **event-related** experimental designs:
 
